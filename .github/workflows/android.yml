@@ -12,8 +12,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Extrair projeto
-        run: unzip -q Street-Runner-corrigido.zip || python3 -m zipfile -e Street-Runner-corrigido.zip .
+      - name: Achar o projeto
+        run: |
+          ls -la
+          for z in *.zip; do
+            if [ -f "$z" ]; then unzip -q -o "$z"; fi
+          done
+          P=$(find . -name project.godot -not -path "./.git/*" | head -n1)
+          if [ -z "$P" ]; then
+            echo "ERRO: project.godot nao encontrado. Suba o zip ou o projeto para o repositorio."
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$P")" >> $GITHUB_ENV
 
       - name: Preparar Godot
         run: |
@@ -23,16 +33,17 @@ jobs:
           keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore /root/debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -noprompt
 
       - name: Importar projeto
-        working-directory: Street-Runner-master
-        run: godot --headless --verbose --import || true
+        run: |
+          cd "$PROJECT_DIR"
+          godot --headless --verbose --import || true
 
       - name: Exportar APK
-        working-directory: Street-Runner-master
         run: |
+          cd "$PROJECT_DIR"
           mkdir -v -p build
           godot --headless --verbose --export-debug "Android" build/StreetRunner.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: StreetRunner-apk
-          path: Street-Runner-master/build/StreetRunner.apk
+          path: ${{ env.PROJECT_DIR }}/build/StreetRunner.apk
