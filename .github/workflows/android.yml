@@ -1,0 +1,38 @@
+name: Gerar APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extrair projeto
+        run: unzip -q Street-Runner-corrigido.zip || python3 -m zipfile -e Street-Runner-corrigido.zip .
+
+      - name: Preparar Godot
+        run: |
+          mkdir -v -p ~/.local/share/godot/export_templates/ ~/.config/godot
+          mv /root/.local/share/godot/export_templates/${GODOT_VERSION}.stable ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          cp -r /root/.config/godot/. ~/.config/godot/ || true
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore /root/debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -noprompt
+
+      - name: Importar projeto
+        working-directory: Street-Runner-master
+        run: godot --headless --verbose --import || true
+
+      - name: Exportar APK
+        working-directory: Street-Runner-master
+        run: |
+          mkdir -v -p build
+          godot --headless --verbose --export-debug "Android" build/StreetRunner.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StreetRunner-apk
+          path: Street-Runner-master/build/StreetRunner.apk
